@@ -107,53 +107,77 @@ Ce système a été présenté à la **Direction Générale d'Électricité de G
 
 ```
 EDG/
+├── README.md
+├── LICENSE
+├── .gitignore
+├── docker-compose.yml                 # Lancement full-stack simplifié (optionnel)
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml                  # GitHub Actions (build + tests)
 │
-├── 📡 MODULE SIMULATEUR
-│   ├── MQTTPublisher.java                  # Publisher MQTT principal
-│   └── edg_simulator_main_complete.java    # Simulateur complet (20 transformateurs)
-│                                           #   ├── Moteur physique (thermique, vibration)
-│                                           #   ├── Dégradation Arrhenius de l'huile
-│                                           #   ├── Simulation de pannes en cascade
-│                                           #   └── Publication MQTT temps réel
+├── database/                          # Module 0 — Base de données partagée
+│   ├── edg-mysql-schema-complete.sql  # Schéma complet + 20 transformateurs + users + vues
+│   ├── init-data.sql                  # Données d'initialisation supplémentaires
+│   └── migrations/                    # Dossier Flyway/Liquibase (futur)
 │
-├── 🔷 MODULE BACKEND
-│   ├── edg-spring-boot-main.java           # Point d'entrée Spring Boot
-│   ├── edg-spring-controllers-rest.java    # Contrôleurs REST (API endpoints)
-│   ├── edg-spring-services-entities.java   # Services métier & Entités JPA
-│   └── edg_security_config.java            # Configuration Spring Security + JWT
+├── simulator/                         # ==================== MODULE 1 : SIMULATEUR ====================
+│   ├── pom.xml
+│   └── src/main/java/com/edg/iot/simulator/
+│       ├── SimulatorMain.java                    # Point d'entrée (20 transformateurs)
+│       ├── MQTTPublisher.java                    # Publication MQTT
+│       ├── TransformerSensor.java
+│       ├── scenarios/
+│       │   └── RealisticScenarioManager.java     # Scénarios de pannes réalistes
+│       └── physics/
+│           └── TransformerPhysicsEngine.java     # Moteur physique (Arrhenius, inertie thermique)
 │
-├── 🤖 MODULE IA
-│   ├── anomaly_detector.py                 # Modèles LSTM + Isolation Forest
-│   │                                       #   ├── EnhancedAIPredictor (classe principale)
-│   │                                       #   ├── Prévisions multi-horizons (1/3/7 jours)
-│   │                                       #   ├── Détection d'anomalies temps réel
-│   │                                       #   └── Transfer learning & entraînement incrémental
-│   ├── api_server.py                       # API Flask (microservice IA)
-│   │                                       #   ├── GET  /health
-│   │                                       #   ├── GET  /predict/7days/<transformer_id>
-│   │                                       #   ├── POST /predict/anomaly/<transformer_id>
-│   │                                       #   ├── POST /predict/simulate/<transformer_id>
-│   │                                       #   ├── POST /train/lstm/<transformer_id>
-│   │                                       #   ├── POST /train/all
-│   │                                       #   └── POST /models/save
-│   └── train_all_models.py                 # Pré-entraînement parallèle de tous les modèles
+├── backend/                           # ==================== MODULE 2 : BACKEND SPRING BOOT ====================
+│   ├── pom.xml
+│   └── src/main/java/com/edg/monitoring/
+│       ├── TransformerMonitoringApplication.java
+│       ├── config/                    # WebSocket, Cache, Async, Seuils
+│       ├── controller/                # REST Controllers (Transformer, Auth, Prediction, Admin...)
+│       ├── service/                   # Services métier (IA, Rapports, Email, PDF...)
+│       ├── repository/                # Interfaces JPA
+│       ├── model/                     # Entités JPA (Transformer, SensorReading, Alert...)
+│       ├── dto/                       # Objets de transfert (TransformerDTO, ForecastDTO...)
+│       ├── security/                  # JWT (JwtUtils, CustomUserDetailsService)
+│       └── util/
 │
-├── ⚛️ MODULE FRONTEND
-│   ├── Dashboard.jsx                       # Tableau de bord principal
-│   └── frontend_files.jsx                  # Composants React additionnels
-│                                           #   ├── Carte Leaflet (positions GPS)
-│                                           #   ├── Graphiques Recharts temps réel
-│                                           #   ├── Code couleur de statut (NORMAL/WARNING/CRITICAL)
-│                                           #   └── Vue détail transformateur
+├── ai-service/                        # ==================== MODULE 3 : SERVICE IA ====================
+│   ├── requirements.txt
+│   ├── anomaly_detector.py            # Classe principale EnhancedAIPredictor (LSTM + Isolation Forest)
+│   ├── api_server.py                  # Endpoints Flask
+│   ├── train_all_models.py            # Script d'entraînement en batch (parallèle)
+│   └── models/                        # Modèles sauvegardés (*.h5, *.pkl, registry.json)
 │
-├── 🗄️ BASE DE DONNÉES
-│   └── edg-mysql-schema-complete.sql       # Schéma complet (tables + données initiales)
-│                                           #   ├── transformers (20 transformateurs GPS)
-│                                           #   ├── sensor_readings (mesures capteurs)
-│                                           #   ├── alerts (historique alertes)
-│                                           #   └── predictions (résultats IA)
+├── frontend/                          # ==================== MODULE 4 : FRONTEND REACT ====================
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── tailwind.config.js
+│   └── src/
+│       ├── components/
+│       │   ├── EDGKaloumDashboard.jsx          # Dashboard principal
+│       │   ├── TransformerTable.jsx
+│       │   ├── PredictionDashboard.jsx
+│       │   ├── AnomalyScoreDisplay.jsx
+│       │   ├── TransformerThermalView.jsx      # Jumeau numérique thermique
+│       │   ├── PhasorDiagram.jsx               # Diagramme phaseur
+│       │   ├── HealthRadar.jsx
+│       │   └── InteractiveAIPanel.jsx
+│       ├── services/                            # api.js, websocket.js
+│       ├── hooks/                               # useAuth.js
+│       └── utils/                               # formatters.js
 │
-└── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── api-endpoints.md
+│   ├── deployment-guide.md
+│   └── database-schema-diagram.png
+│
+└── scripts/
+    ├── start-all.sh                   # Démarrage de tous les modules
+    └── backup-db.sh                   # Sauvegarde automatique MySQL
 ```
 
 ---
